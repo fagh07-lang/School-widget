@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Виджет школьного расписания</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-soft: #273449;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --lesson: #22c55e;
+      --break: #f59e0b;
+      --idle: #64748b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 16px;
+    }
+
+    .widget {
+      width: 100%;
+      max-width: 380px;
+      background: var(--card);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .badge {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .badge.lesson { background: rgba(34, 197, 94, 0.16); color: var(--lesson); }
+    .badge.break  { background: rgba(245, 158, 11, 0.16); color: var(--break); }
+    .badge.idle   { background: rgba(100, 116, 139, 0.2); color: var(--muted); }
+
+    .clock {
+      font-size: 20px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .main-title {
+      font-size: 24px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .sub-title {
+      font-size: 14px;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+
+    .countdown-box {
+      background: var(--card-soft);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 16px;
+    }
+
+    .countdown-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+    }
+
+    .countdown-label {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .countdown-value {
+      font-size: 22px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--accent);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 0.4s ease, background 0.3s ease;
+    }
+
+    .details {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .detail-item {
+      background: rgba(255, 255, 255, 0.04);
+      padding: 10px 12px;
+      border-radius: 12px;
+    }
+
+    .detail-item span {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 3px;
+    }
+
+    .detail-item strong {
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .schedule-list {
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 185px;
+      overflow-y: auto;
+    }
+
+    .schedule-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      color: var(--muted);
+    }
+
+    .schedule-row.active {
+      background: rgba(34, 197, 94, 0.15);
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .schedule-row.next {
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--text);
+    }
+
+    .test-bar {
+      margin-top: 14px;
+      padding-top: 10px;
+      border-top: 1px dashed rgba(255, 255, 255, 0.12);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .test-bar input {
+      background: var(--card-soft);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 3px 6px;
+      font-size: 12px;
+    }
+
+    .test-bar button {
+      background: transparent;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: var(--muted);
+      border-radius: 6px;
+      padding: 3px 8px;
+      cursor: pointer;
+      font-size: 11px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="widget">
+  <div class="top-bar">
+    <span id="statusBadge" class="badge idle">Загрузка...</span>
+    <span id="clock" class="clock">00:00:00</span>
+  </div>
+
+  <div id="mainTitle" class="main-title">—</div>
+  <div id="subTitle" class="sub-title">—</div>
+
+  <div class="countdown-box">
+    <div class="countdown-row">
+      <span id="countdownLabel" class="countdown-label">Осталось</span>
+      <span id="countdownValue" class="countdown-value">00:00</span>
+    </div>
+    <div class="progress-track">
+      <div id="progressFill" class="progress-fill"></div>
+    </div>
+  </div>
+
+  <div class="details">
+    <div class="detail-item">
+      <span>Длительность урока</span>
+      <strong id="lessonDuration">45 мин</strong>
+    </div>
+    <div class="detail-item">
+      <span>Конец текущего</span>
+      <strong id="endTime">—</strong>
+    </div>
+    <div class="detail-item">
+      <span>Следующий урок</span>
+      <strong id="nextLesson">—</strong>
+    </div>
+    <div class="detail-item">
+      <span>Начало следующего</span>
+      <strong id="nextStart">—</strong>
+    </div>
+  </div>
+
+  <div id="scheduleList" class="schedule-list"></div>
+
+  <!-- Блок для проверки виджета в любое время суток (можно удалить) -->
+  <div class="test-bar">
+    <span>Тест времени:</span>
+    <input type="time" id="mockTimeInput" />
+    <button id="resetTimeBtn">Сброс</button>
+  </div>
+</div>
+
+<script>
+  // 1. НАСТРОЙКА РАСПИСАНИЯ ЗВОНКОВ
+  const SCHEDULE = [
+    { lesson: 1, start: "08:30", end: "09:15" },
+    { lesson: 2, start: "09:25", end: "10:10" },
+    { lesson: 3, start: "10:30", end: "11:15" },
+    { lesson: 4, start: "11:30", end: "12:15" },
+    { lesson: 5, start: "12:25", end: "13:10" },
+    { lesson: 6, start: "13:20", end: "14:05" },
+    { lesson: 7, start: "14:15", end: "15:00" }
+  ];
+
+  // Перевод "ЧЧ:ММ" в секунды с начала дня
+  function toSeconds(timeStr) {
+    const [h, m] = timeStr.split(":").map(Number);
+    return h * 3600 + m * 60;
+  }
+
+  // Форматирование секунд в ММ:СС или ЧЧ:ММ:СС
+  function formatCountdown(sec) {
+    sec = Math.max(0, Math.floor(sec));
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    const pad = (n) => String(n).padStart(2, "0");
+    return h > 0 ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+  }
+
+  let mockSecondsOffset = null;
+
+  function getNow() {
+    const now = new Date();
+    if (mockSecondsOffset !== null) {
+      const realSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+      const simSec = (realSec + mockSecondsOffset + 86400) % 86400;
+      const d = new Date(now);
+      d.setHours(Math.floor(simSec / 3600), Math.floor((simSec % 3600) / 60), simSec % 60);
+      return d;
+    }
+    return now;
+  }
+
+  function updateWidget() {
+    const now = getNow();
+    const pad = (n) => String(n).padStart(2, "0");
+    document.getElementById("clock").textContent =
+      `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+
+    const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+
+    const badge = document.getElementById("statusBadge");
+    const mainTitle = document.getElementById("mainTitle");
+    const subTitle = document.getElementById("subTitle");
+    const countdownLabel = document.getElementById("countdownLabel");
+    const countdownValue = document.getElementById("countdownValue");
+    const progressFill = document.getElementById("progressFill");
+    const lessonDurationEl = document.getElementById("lessonDuration");
+    const endTimeEl = document.getElementById("endTime");
+    const nextLessonEl = document.getElementById("nextLesson");
+    const nextStartEl = document.getElementById("nextStart");
+
+    let activeIndex = -1;
+    let nextIndex = -1;
+
+    const first = SCHEDULE[0];
+    const last = SCHEDULE[SCHEDULE.length - 1];
+    const firstStart = toSeconds(first.start);
+    const lastEnd = toSeconds(last.end);
+
+    if (nowSec < firstStart) {
+      // До начала занятий
+      nextIndex = 0;
+      const dur = Math.round((toSeconds(first.end) - firstStart) / 60);
+      badge.className = "badge idle";
+      badge.textContent = "До уроков";
+      mainTitle.textContent = "Занятия ещё не начались";
+      subTitle.textContent = `Первый урок начнётся в ${first.start}`;
+      countdownLabel.textContent = "До 1-го урока";
+      countdownValue.textContent = formatCountdown(firstStart - nowSec);
+      progressFill.style.width = "0%";
+      lessonDurationEl.textContent = `${dur} мин`;
+      endTimeEl.textContent = first.end;
+      nextLessonEl.textContent = "1-й урок";
+      nextStartEl.textContent = first.start;
+    } else if (nowSec >= lastEnd) {
+      // После окончания всех уроков
+      badge.className = "badge idle";
+      badge.textContent = "Уроки окончены";
+      mainTitle.textContent = "На сегодня всё";
+      subTitle.textContent = `Последний урок закончился в ${last.end}`;
+      countdownLabel.textContent = "Статус";
+      countdownValue.textContent = "Отдых";
+      progressFill.style.width = "100%";
+      progressFill.style.background = "var(--idle)";
+      lessonDurationEl.textContent = `${Math.round((toSeconds(first.end) - firstStart) / 60)} мин`;
+      endTimeEl.textContent = "—";
+      nextLessonEl.textContent = "1-й (завтра)";
+      nextStartEl.textContent = first.start;
+    } else {
+      // Внутри учебного дня: ищем урок или перемену
+      for (let i = 0; i < SCHEDULE.length; i++) {
+        const item = SCHEDULE[i];
+        const start = toSeconds(item.start);
+        const end = toSeconds(item.end);
+        const nextItem = SCHEDULE[i + 1] || null;
+
+        if (nowSec >= start && nowSec < end) {
+          // ИДЁТ УРОК
+          activeIndex = i;
+          nextIndex = nextItem ? i + 1 : -1;
+          const durMin = Math.round((end - start) / 60);
+          const pct = ((nowSec - start) / (end - start)) * 100;
+
+          badge.className = "badge lesson";
+          badge.textContent = "Идёт урок";
+          mainTitle.textContent = `${item.lesson}-й урок`;
+          subTitle.textContent = `${item.start} – ${item.end} (${durMin} мин)`;
+          countdownLabel.textContent = "До конца урока";
+          countdownValue.textContent = formatCountdown(end - nowSec);
+          progressFill.style.width = `${pct.toFixed(1)}%`;
+          progressFill.style.background = "var(--lesson)";
+
+          lessonDurationEl.textContent = `${durMin} мин`;
+          endTimeEl.textContent = item.end;
+          nextLessonEl.textContent = nextItem ? `${nextItem.lesson}-й урок` : "Нет (последний)";
+          nextStartEl.textContent = nextItem ? nextItem.start : "—";
+          break;
+        }
+
+        if (nextItem) {
+          const nextStart = toSeconds(nextItem.start);
+          if (nowSec >= end && nowSec < nextStart) {
+            // ИДЁТ ПЕРЕМЕНА
+            nextIndex = i + 1;
+            const breakMin = Math.round((nextStart - end) / 60);
+            const nextDurMin = Math.round((toSeconds(nextItem.end) - nextStart) / 60);
+            const pct = ((nowSec - end) / (nextStart - end)) * 100;
+
+            badge.className = "badge break";
+            badge.textContent = `Перемена • ${breakMin} мин`;
+            mainTitle.textContent = `Перерыв после ${item.lesson}-го урока`;
+            subTitle.textContent = `Следующий урок начнётся в ${nextItem.start}`;
+            countdownLabel.textContent = `До ${nextItem.lesson}-го урока`;
+            countdownValue.textContent = formatCountdown(nextStart - nowSec);
+            progressFill.style.width = `${pct.toFixed(1)}%`;
+            progressFill.style.background = "var(--break)";
+
+            lessonDurationEl.textContent = `${nextDurMin} мин`;
+            endTimeEl.textContent = nextItem.end;
+            nextLessonEl.textContent = `${nextItem.lesson}-й урок`;
+            nextStartEl.textContent = nextItem.start;
+            break;
+          }
+        }
+      }
+    }
+
+    renderScheduleList(activeIndex, nextIndex);
+  }
+
+  function renderScheduleList(activeIndex, nextIndex) {
+    const list = document.getElementById("scheduleList");
+    list.innerHTML = SCHEDULE.map((item, idx) => {
+      const dur = Math.round((toSeconds(item.end) - toSeconds(item.start)) / 60);
+      let cls = "schedule-row";
+      if (idx === activeIndex) cls += " active";
+      else if (idx === nextIndex) cls += " next";
+      return `
+        <div class="${cls}">
+          <span>${item.lesson}-й урок (${dur} мин)</span>
+          <span>${item.start} – ${item.end}</span>
+        </div>
+      `;
+    }).join("");
+  }
+
+  // Управление тестовым временем
+  document.getElementById("mockTimeInput").addEventListener("change", (e) => {
+    if (!e.target.value) return;
+    const now = new Date();
+    const realSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+    mockSecondsOffset = toSeconds(e.target.value) - realSec;
+    updateWidget();
+  });
+
+  document.getElementById("resetTimeBtn").addEventListener("click", () => {
+    mockSecondsOffset = null;
+    document.getElementById("mockTimeInput").value = "";
+    updateWidget();
+  });
+
+  updateWidget();
+  setInterval(updateWidget, 1000);
+</script>
+</body>
+</html>
