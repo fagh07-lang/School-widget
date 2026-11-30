@@ -157,7 +157,7 @@
       display: flex;
       flex-direction: column;
       gap: 6px;
-      max-height: 185px;
+      max-height: 210px;
       overflow-y: auto;
     }
 
@@ -236,7 +236,7 @@
   <div class="details">
     <div class="detail-item">
       <span>Длительность урока</span>
-      <strong id="lessonDuration">45 мин</strong>
+      <strong id="lessonDuration">40 мин</strong>
     </div>
     <div class="detail-item">
       <span>Конец текущего</span>
@@ -254,7 +254,6 @@
 
   <div id="scheduleList" class="schedule-list"></div>
 
-  <!-- Блок для проверки виджета в любое время суток (можно удалить) -->
   <div class="test-bar">
     <span>Тест времени:</span>
     <input type="time" id="mockTimeInput" />
@@ -263,24 +262,22 @@
 </div>
 
 <script>
-  // 1. НАСТРОЙКА РАСПИСАНИЯ ЗВОНКОВ
+  // ВАШЕ РАСПИСАНИЕ ЗВОНКОВ
   const SCHEDULE = [
-    { lesson: 1, start: "08:30", end: "09:15" },
-    { lesson: 2, start: "09:25", end: "10:10" },
-    { lesson: 3, start: "10:30", end: "11:15" },
-    { lesson: 4, start: "11:30", end: "12:15" },
-    { lesson: 5, start: "12:25", end: "13:10" },
-    { lesson: 6, start: "13:20", end: "14:05" },
-    { lesson: 7, start: "14:15", end: "15:00" }
+    { lesson: 1, start: "08:00", end: "08:40", breakNote: "" },
+    { lesson: 2, start: "08:50", end: "09:30", breakNote: "завтрак" },
+    { lesson: 3, start: "09:45", end: "10:25", breakNote: "завтрак" },
+    { lesson: 4, start: "10:45", end: "11:25", breakNote: "" },
+    { lesson: 5, start: "11:40", end: "12:20", breakNote: "" },
+    { lesson: 6, start: "12:30", end: "13:10", breakNote: "" },
+    { lesson: 7, start: "13:15", end: "13:55", breakNote: "" }
   ];
 
-  // Перевод "ЧЧ:ММ" в секунды с начала дня
   function toSeconds(timeStr) {
     const [h, m] = timeStr.split(":").map(Number);
     return h * 3600 + m * 60;
   }
 
-  // Форматирование секунд в ММ:СС или ЧЧ:ММ:СС
   function formatCountdown(sec) {
     sec = Math.max(0, Math.floor(sec));
     const h = Math.floor(sec / 3600);
@@ -332,7 +329,6 @@
     const lastEnd = toSeconds(last.end);
 
     if (nowSec < firstStart) {
-      // До начала занятий
       nextIndex = 0;
       const dur = Math.round((toSeconds(first.end) - firstStart) / 60);
       badge.className = "badge idle";
@@ -347,7 +343,6 @@
       nextLessonEl.textContent = "1-й урок";
       nextStartEl.textContent = first.start;
     } else if (nowSec >= lastEnd) {
-      // После окончания всех уроков
       badge.className = "badge idle";
       badge.textContent = "Уроки окончены";
       mainTitle.textContent = "На сегодня всё";
@@ -361,7 +356,6 @@
       nextLessonEl.textContent = "1-й (завтра)";
       nextStartEl.textContent = first.start;
     } else {
-      // Внутри учебного дня: ищем урок или перемену
       for (let i = 0; i < SCHEDULE.length; i++) {
         const item = SCHEDULE[i];
         const start = toSeconds(item.start);
@@ -369,7 +363,6 @@
         const nextItem = SCHEDULE[i + 1] || null;
 
         if (nowSec >= start && nowSec < end) {
-          // ИДЁТ УРОК
           activeIndex = i;
           nextIndex = nextItem ? i + 1 : -1;
           const durMin = Math.round((end - start) / 60);
@@ -394,14 +387,15 @@
         if (nextItem) {
           const nextStart = toSeconds(nextItem.start);
           if (nowSec >= end && nowSec < nextStart) {
-            // ИДЁТ ПЕРЕМЕНА
             nextIndex = i + 1;
             const breakMin = Math.round((nextStart - end) / 60);
             const nextDurMin = Math.round((toSeconds(nextItem.end) - nextStart) / 60);
             const pct = ((nowSec - end) / (nextStart - end)) * 100;
 
             badge.className = "badge break";
-            badge.textContent = `Перемена • ${breakMin} мин`;
+            badge.textContent = item.breakNote
+              ? `Перемена • ${breakMin} мин (${item.breakNote})`
+              : `Перемена • ${breakMin} мин`;
             mainTitle.textContent = `Перерыв после ${item.lesson}-го урока`;
             subTitle.textContent = `Следующий урок начнётся в ${nextItem.start}`;
             countdownLabel.textContent = `До ${nextItem.lesson}-го урока`;
@@ -438,7 +432,6 @@
     }).join("");
   }
 
-  // Управление тестовым временем
   document.getElementById("mockTimeInput").addEventListener("change", (e) => {
     if (!e.target.value) return;
     const now = new Date();
